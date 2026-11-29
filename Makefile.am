@@ -650,6 +650,7 @@ TESTS = \
 	tests/boss/test_channeledpeers \
 	tests/boss/test_channelfeemanager_zerobasefee \
 	tests/boss/test_channelfinderbypopularity_option \
+	tests/boss/test_connectfinderbydns_option \
 	tests/boss/test_dowser_floor \
 	tests/boss/test_dowser_search \
 	tests/boss/test_earningstracker \
@@ -691,6 +692,7 @@ TESTS = \
 	tests/dnsseed/test_decode_bech32_node \
 	tests/dnsseed/test_get \
 	tests/dnsseed/test_parse_dig_srv \
+	tests/dnsseed/test_query_name \
 	tests/ev/test_concurrent_simple \
 	tests/ev/test_io_mem_leak \
 	tests/ev/test_map \

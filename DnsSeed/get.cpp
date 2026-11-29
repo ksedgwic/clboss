@@ -22,6 +22,39 @@ std::string enstring(a const& val) {
 
 namespace DnsSeed {
 
+std::string query_name(std::string const& seed) {
+	auto const prefix = std::string("_nodes._tcp.");
+	if (seed.compare(0, prefix.size(), prefix) == 0)
+		return seed;
+	return prefix + seed;
+}
+
+bool valid_seed_name(std::string const& seed) {
+	if (seed.empty() || seed.size() > 253)
+		return false;
+	auto label_start = true;
+	for (auto c : seed) {
+		if (c == '.') {
+			/* No empty labels.  */
+			if (label_start)
+				return false;
+			label_start = true;
+			continue;
+		}
+		auto alnum = (c >= 'a' && c <= 'z')
+			  || (c >= 'A' && c <= 'Z')
+			  || (c >= '0' && c <= '9')
+			   ;
+		if (!alnum && c != '-' && c != '_')
+			return false;
+		if (label_start && c == '-')
+			return false;
+		label_start = false;
+	}
+	/* A trailing dot leaves an empty last label.  */
+	return !label_start;
+}
+
 Ev::Io<std::string> can_get() {
 	return Ev::runcmd("dig", {"-v"}, true).then([](std::string _) {
 		return Ev::lift(std::string(""));
@@ -39,7 +72,7 @@ Ev::Io<bool> can_torify( std::string const& seed
 	auto at_resolver = std::string("@") + resolver;
 	return Ev::runcmd("torify", { "dig", "+tcp"
 				    , std::move(at_resolver)
-				    , seed, "SRV"
+				    , query_name(seed), "SRV"
 				    }).then([](std::string res) {
 		/* If we get 0 results via this path, consider it as
 		 * not-torifyable.  */
@@ -66,7 +99,7 @@ Ev::Io<std::vector<std::string>> get( std::string const& seed
 
 	auto command = "dig";
 	auto args = std::vector<std::string>{ std::move(at_resolver)
-					    , seed
+					    , query_name(seed)
 					    , "SRV"
 					    };
 	if (torify) {

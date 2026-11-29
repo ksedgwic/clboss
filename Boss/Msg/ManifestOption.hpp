@@ -25,6 +25,14 @@ struct ManifestOption {
 	 * Default false preserves the original startup-only contract.
 	 */
 	bool dynamic = false;
+	/* If true, the option may be given more than once, and
+	 * lightningd passes its value at init as an array of
+	 * strings, one entry per occurrence.  lightningd refuses
+	 * multi for bool and flag options.  A multi option that is
+	 * never given is left out of the init options, so its
+	 * default_value should be null.
+	 */
+	bool multi = false;
 };
 
 }}

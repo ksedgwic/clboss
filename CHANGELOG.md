@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.17.4] - Unreleased
+
+### Added
+
+- `clboss-dns-seed=<hostname>` adds a DNS seed to take first
+  connections from, next to the built-in ones.  It can be given more
+  than once, and works on any network.  (#353)
+
+### Fixed
+
+- DNS seeding works again.  The seed list had been empty since
+  v0.16.0, when both seeds stopped answering, so CLBOSS logged
+  `No known seeds for this network` and never seeded by DNS.  Mainnet
+  now seeds from `nodes.lightning.wiki` through 1.1.1.1 and 8.8.8.8,
+  and every seed is queried by its BOLT 10 name,
+  `_nodes._tcp.<seed>`; the live seeds give no records for the bare
+  name through some resolvers.  (#353)
+
 ## [0.17.3] - 2026-11-17: "Swapping in the Dark"
 
 ### Upgrading from 0.17.2

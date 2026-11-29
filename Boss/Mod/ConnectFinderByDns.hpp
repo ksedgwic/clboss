@@ -1,7 +1,11 @@
 #ifndef BOSS_MOD_CONNECTFINDERBYDNS_HPP
 #define BOSS_MOD_CONNECTFINDERBYDNS_HPP
 
+#include"Boss/Msg/Network.hpp"
 #include<memory>
+#include<string>
+#include<utility>
+#include<vector>
 
 namespace S { class Bus; }
 
@@ -24,6 +28,20 @@ public:
 	ConnectFinderByDns(ConnectFinderByDns&&);
 	~ConnectFinderByDns();
 };
+
+/** Boss::Mod::ConnectFinderByDns_seeds
+ *
+ * @brief the (resolver, seed) pairs to query on the given
+ * network: the built-in seeds for it, followed by each
+ * operator seed (from `clboss-dns-seed`) through every
+ * built-in resolver.  Duplicates are dropped, comparing seeds
+ * by their query name, so `x` and `_nodes._tcp.x` are the
+ * same seed.
+ */
+std::vector<std::pair<std::string, std::string>>
+ConnectFinderByDns_seeds( Msg::Network network
+			, std::vector<std::string> const& operator_seeds
+			);
 
 }}
 
