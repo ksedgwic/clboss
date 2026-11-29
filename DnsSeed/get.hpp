@@ -8,6 +8,27 @@ namespace Ev { template<typename a> class Io; }
 
 namespace DnsSeed {
 
+/** DnsSeed::query_name
+ *
+ * @brief the name to send the SRV query for, given a seed
+ * hostname.
+ *
+ * BOLT 10 seeds answer SRV queries for `_nodes._tcp.<seed>`;
+ * the bare seed name gets no records from some resolvers.
+ * A seed already given in that form is returned unchanged.
+ */
+std::string query_name(std::string const& seed);
+
+/** DnsSeed::valid_seed_name
+ *
+ * @brief true if the given string can be used as a seed
+ * hostname: dot-separated labels of letters, digits, `-`
+ * and `_`, none empty, none starting with `-`.
+ * The name is passed to `dig` as an argument, so a name that
+ * starts with `-` or `+` would be read as a `dig` option.
+ */
+bool valid_seed_name(std::string const& seed);
+
 /** DnsSeed::can_get
  *
  * @brief check if the get() function is useful.

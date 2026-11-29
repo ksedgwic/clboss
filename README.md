@@ -797,6 +797,28 @@ startup default, or change it at runtime without a restart with
 
     lightning-cli setconfig clboss-min-nodes-to-process <number>
 
+### `--clboss-dns-seed=<hostname>`
+
+Adds a DNS seed for CLBOSS to take its first connections from, next to
+the built-in ones.  A seed is queried with `dig` for the BOLT 10 name,
+`_nodes._tcp.<hostname>`, through 1.1.1.1 and 8.8.8.8, and each SRV
+answer is a node to connect to.  A hostname already given in the
+`_nodes._tcp.` form is queried as it is.
+
+Give the option once per seed:
+
+    clboss-dns-seed=nodes.lightning.wiki
+    clboss-dns-seed=seed.example.com
+
+The built-in seeds are mainnet only; seeds given with this option are
+used on any network, so a signet or testnet node can name a seed for
+its own network.  Anyone with a node, a domain and port 53 open can run
+a seed with [lseed](https://github.com/cdecker/lseed).
+
+DNS seeds only suggest the first peers to connect to; after that,
+gossip carries the node list.  Seeding needs `dig` (the `dnsutils`
+package).
+
 ### `--clboss-candidate-record-window-days=<days>`, `--clboss-candidate-keeper-tral-bps=<bps>`, `--clboss-candidate-min-record-days=<days>`, `--clboss-candidate-prefer-spliceable=<true|false>`
 
 When CLBOSS selects which investigated candidates to actually open

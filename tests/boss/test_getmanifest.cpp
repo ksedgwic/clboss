@@ -31,6 +31,7 @@ auto const expected_options = std::vector<std::string>
 , "clboss-min-channel"
 , "clboss-max-channel"
 , "clboss-min-nodes-to-process"
+, "clboss-dns-seed"
 };
 }
 
@@ -111,6 +112,16 @@ int main() {
 		assert(name.is_string());
 		/* Add it to the set of actual options.  */
 		actual_options.emplace(std::string(name));
+		/* Every option says whether it is repeatable; the
+		 * repeatable one has no default, or lightningd would
+		 * pass the default as an entry.  */
+		assert(opt.has("multi"));
+		assert(opt["multi"].is_boolean());
+		if (std::string(name) == "clboss-dns-seed") {
+			assert(bool(opt["multi"]));
+			assert(opt["default"].is_null());
+		} else
+			assert(!bool(opt["multi"]));
 	}
 
 	/* Now check the expected commands and options exist.  */

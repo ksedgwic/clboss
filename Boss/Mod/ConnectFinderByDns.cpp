@@ -1,6 +1,9 @@
 #include"Boss/Mod/ConnectFinderByDns.hpp"
 #include"Boss/Msg/Begin.hpp"
 #include"Boss/Msg/Init.hpp"
+#include"Boss/Msg/ManifestOption.hpp"
+#include"Boss/Msg/Manifestation.hpp"
+#include"Boss/Msg/Option.hpp"
 #include"Boss/Msg/ProposeConnectCandidates.hpp"
 #include"Boss/Msg/Network.hpp"
 #include"Boss/Msg/SolicitConnectCandidates.hpp"
@@ -10,28 +13,79 @@
 #include"DnsSeed/get.hpp"
 #include"Ev/Io.hpp"
 #include"Ev/map.hpp"
+#include"Jsmn/Object.hpp"
+#include"Json/Out.hpp"
 #include"S/Bus.hpp"
 #include"Util/make_unique.hpp"
 #include<algorithm>
 #include<map>
+#include<set>
 #include<string>
 #include<utility>
 #include<vector>
 
 namespace {
 
+/* Public resolvers we query seeds through.  Some ISP
+ * resolvers do not relay large SRV answers, so we never use
+ * the system resolver.  */
+auto const resolvers = std::vector<std::string>
+{ "1.1.1.1"
+, "8.8.8.8"
+};
+
+/* Seed hostnames per network.  DnsSeed::get() queries the
+ * BOLT 10 name, `_nodes._tcp.<seed>`.
+ *
+ * Checked 2026-11-29 (SRV records for `_nodes._tcp.<seed>`):
+ * - nodes.lightning.wiki: 25 records through 1.1.1.1, 8.8.8.8
+ *   and 9.9.9.9.
+ * - nodes.lightning.directory: SERVFAIL through 1.1.1.1 and
+ *   8.8.8.8.  It answered on 2026-09-21 while
+ *   nodes.lightning.wiki did not; the two have swapped once,
+ *   which is why operators can add seeds with clboss-dns-seed.
+ * - lseed.bitcoinstats.com: no records.
+ * - lseed.darosior.ninja: NXDOMAIN (confirmed by maintainer).
+ * See https://github.com/ksedgwic/clboss/issues/309 and
+ * https://github.com/ksedgwic/clboss/issues/353
+ */
 auto const all_dnsseeds =
-	std::map<Boss::Msg::Network, std::vector<std::pair< std::string
-							  , std::string
-							  >>>
-{ {Boss::Msg::Network_Bitcoin, {
+	std::map<Boss::Msg::Network, std::vector<std::string>>
+{ {Boss::Msg::Network_Bitcoin, { "nodes.lightning.wiki"
 			       }}
 };
-/* Both previous seeds are defunct as of 2026-03:
- * - lseed.bitcoinstats.com — SERVFAIL
- * - lseed.darosior.ninja — NXDOMAIN (confirmed by maintainer)
- * See https://github.com/ksedgwic/clboss/issues/309
- */
+
+auto const option_name = std::string("clboss-dns-seed");
+
+}
+
+namespace Boss { namespace Mod {
+
+std::vector<std::pair<std::string, std::string>>
+ConnectFinderByDns_seeds( Msg::Network network
+			, std::vector<std::string> const& operator_seeds
+			) {
+	auto seeds = std::vector<std::string>();
+	auto it = all_dnsseeds.find(network);
+	if (it != all_dnsseeds.end())
+		seeds = it->second;
+	seeds.insert( seeds.end()
+		    , operator_seeds.begin(), operator_seeds.end()
+		    );
+
+	auto rv = std::vector<std::pair<std::string, std::string>>();
+	auto seen = std::set<std::string>();
+	for (auto const& seed : seeds) {
+		if (!seen.insert(DnsSeed::query_name(seed)).second)
+			continue;
+		for (auto const& resolver : resolvers)
+			rv.emplace_back(resolver, seed);
+	}
+	return rv;
+}
+
+}}
+
 /*
 <zmnscpxj> What other Lightning DNS seeds are there? lseed.darosior.ninja is not reliable from my connection, even with @1.1.1.1 or @8.8.8.8
 <zmnscpxj> lseed.bitcoinstats.com works with @1.1.1.1
@@ -87,8 +141,6 @@ auto const all_dnsseeds =
 <zmnscpxj> haha
 */
 
-}
-
 namespace Boss { namespace Mod {
 
 class ConnectFinderByDns::Impl {
@@ -107,10 +159,71 @@ private:
 
 	bool always_use_proxy;
 
+	/* Seeds added with clboss-dns-seed, in the order given.  */
+	std::vector<std::string> operator_seeds;
+
 	void start() {
 		bus.subscribe<Msg::Begin>([this](Msg::Begin const& _) {
 			return begin();
 		});
+		bus.subscribe<Msg::Manifestation
+			     >([this](Msg::Manifestation const& _) {
+			auto o = Msg::ManifestOption{
+				option_name,
+				Msg::OptionType_String,
+				Json::Out::direct(nullptr),
+				"DNS seed hostname to bootstrap connections "
+				"from, in addition to the built-in seeds.  "
+				"Queried as _nodes._tcp.<hostname> (BOLT 10) "
+				"through 1.1.1.1 and 8.8.8.8.  May be given "
+				"more than once."
+			};
+			o.multi = true;
+			return bus.raise(std::move(o));
+		});
+		bus.subscribe<Msg::Option>([this](Msg::Option const& o) {
+			if (o.name != option_name)
+				return Ev::lift();
+			return on_option(o.value);
+		});
+	}
+
+	Ev::Io<void> on_option(Jsmn::Object const& value) {
+		/* lightningd passes a multi option as an array of
+		 * strings; accept a lone string as well.  */
+		auto values = std::vector<Jsmn::Object>();
+		if (value.is_array())
+			for (auto v : value)
+				values.push_back(v);
+		else
+			values.push_back(value);
+
+		auto act = Ev::lift();
+		for (auto const& v : values) {
+			auto seed = v.is_string() ? std::string(v)
+						  : std::string();
+			if (!DnsSeed::valid_seed_name(seed)) {
+				/* Jsmn gives a string's text without
+				 * its quotes.  */
+				auto shown = v.is_string()
+					   ? "\"" + seed + "\""
+					   : v.direct_text()
+					   ;
+				act += Boss::log( bus, Warn
+						, "DnsSeed: Ignoring %s=%s: "
+						  "not a hostname."
+						, option_name.c_str()
+						, shown.c_str()
+						);
+				continue;
+			}
+			operator_seeds.push_back(seed);
+			act += Boss::log( bus, Info
+					, "DnsSeed: Adding seed %s."
+					, seed.c_str()
+					);
+		}
+		return act;
 	}
 
 	Ev::Io<void> begin() {
@@ -128,10 +241,10 @@ private:
 		bus.subscribe<Msg::Init>([this](Msg::Init const& init) {
 			always_use_proxy = init.always_use_proxy;
 
-			auto it = all_dnsseeds.find(init.network);
-			if ( it != all_dnsseeds.end()
-			  && it->second.size() != 0
-			   ) {
+			auto entries = ConnectFinderByDns_seeds(
+				init.network, operator_seeds
+			);
+			if (entries.size() != 0) {
 				auto f = [](std::pair< std::string
 						     , std::string
 						     > e) {
@@ -145,7 +258,8 @@ private:
 						});
 					});
 				};
-				auto code = Ev::map(std::move(f), it->second
+				auto code = Ev::map(std::move(f)
+						   , std::move(entries)
 						   ).then([this
 							  ](DnsSeeds n_seeds
 							   ) {
@@ -158,7 +272,8 @@ private:
 			}
 			return Boss::log( bus, Warn
 					, "DnsSeed: Cannot seed by DNS: %s"
-					, "No known seeds for this network."
+					, "No known seeds for this network; "
+					  "add one with clboss-dns-seed."
 					);
 		});
 		bus.subscribe<Msg::SolicitConnectCandidates>([this](Msg::SolicitConnectCandidates const& _) {
