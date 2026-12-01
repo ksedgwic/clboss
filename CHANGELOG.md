@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.17.4] - Unreleased
+
+### Fixed
+
+- A swap whose preimage was already revealed could be paid twice.
+  The Boltz invoice is a hold invoice, so its payment stays pending
+  until the provider settles, which it can only do after our reveal.
+  A swap still pending at the timeout was shrunk and retried, and a
+  payment failing after the reveal was retried the same way, each
+  paying a second swap for the same need.  SwapManager now records
+  the reveal in the same database transaction that stores it, treats
+  a revealed swap as paid at the timeout, gives it up only at the
+  claim horizon, and does not retry a failed payment after the
+  reveal.  The record holds across a restart, and the failure is
+  logged as a warning once, then at debug level (#381).
+
 ## [0.17.3] - 2026-11-17: "Swapping in the Dark"
 
 ### Upgrading from 0.17.2
