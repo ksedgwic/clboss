@@ -78,8 +78,11 @@ private:
 			auto addr = q.onchain_address;
 			auto solicitor = q.solicitor;
 			auto round = q.round;
-			return Ev::lift().then([this, amt, addr]() {
-				return service->swap(amt, addr, *blockheight);
+			auto max_fee_ppm = q.max_fee_ppm;
+			return Ev::lift().then([this, amt, addr, max_fee_ppm]() {
+				return service->swap( amt, addr, *blockheight
+						    , max_fee_ppm
+						    );
 			}).then([this, solicitor, round
 				](Boltz::SwapInfo res) {
 				auto& invoice = res.invoice;
