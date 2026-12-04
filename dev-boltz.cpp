@@ -316,7 +316,7 @@ int main(int argc, char** c_argv) {
 			auto value = Ln::Amount::sat(num);
 			auto addr = argv[3];
 			auto blockheight = std::uint32_t(to_number(argv[4]));
-			return service->swap(value, addr, blockheight
+			return service->swap(value, addr, blockheight, -1
 			).then([](Boltz::SwapInfo result) {
 				auto invoice = result.invoice;
 				auto hash = result.hash;

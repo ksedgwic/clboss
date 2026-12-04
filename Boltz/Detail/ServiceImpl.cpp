@@ -329,6 +329,7 @@ Ev::Io<SwapInfo>
 ServiceImpl::swap( Ln::Amount offchainAmount
 		 , std::string onchain_address
 		 , std::uint32_t current_blockheight
+		 , std::int64_t max_fee_ppm
 		 ) {
 	auto handler = SwapSetupHandler::create
 		( signer
@@ -340,6 +341,7 @@ ServiceImpl::swap( Ln::Amount offchainAmount
 		, onchain_address
 		, offchainAmount
 		, current_blockheight
+		, max_fee_ppm
 		);
 	return handler->run();
 }
