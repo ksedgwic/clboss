@@ -40,6 +40,9 @@ private:
 	std::string destinationAddress;
 	Ln::Amount offchainAmount;
 	std::uint32_t current_blockheight;
+	/* Parts per million of offchainAmount the swap may cost;
+	 * negative for no limit.  */
+	std::int64_t max_fee_ppm;
 
 	SwapSetupHandler( Secp256k1::SignerIF& signer_
 			, Sqlite3::Db db_
@@ -50,6 +53,7 @@ private:
 			, std::string const& destinationAddress_
 			, Ln::Amount offchainAmount_
 			, std::uint32_t current_blockheight_
+			, std::int64_t max_fee_ppm_
 			) : signer(signer_)
 			  , db(std::move(db_))
 			  , env(env_)
@@ -59,6 +63,7 @@ private:
 			  , destinationAddress(destinationAddress_)
 			  , offchainAmount(offchainAmount_)
 			  , current_blockheight(current_blockheight_)
+			  , max_fee_ppm(max_fee_ppm_)
 
 			  , tweak(random)
 			  , preimage(random)
@@ -76,6 +81,7 @@ public:
 	      , std::string const& destinationAddress
 	      , Ln::Amount offchainAmount
 	      , std::uint32_t current_blockheight
+	      , std::int64_t max_fee_ppm = -1
 	      ) {
 		return std::shared_ptr<SwapSetupHandler>(
 			new SwapSetupHandler( signer
@@ -87,6 +93,7 @@ public:
 					    , destinationAddress
 					    , offchainAmount
 					    , current_blockheight
+					    , max_fee_ppm
 					    )
 		);
 	}
@@ -101,6 +108,10 @@ private:
 	Ev::Io<void> logi(std::string);
 	Ev::Io<void> loge(std::string);
 	std::string prefixlog(std::string);
+
+	/* Whether paying offchainAmount to get this much onchain
+	 * costs more than max_fee_ppm allows.  */
+	bool above_max_fee(Ln::Amount onchain) const;
 
 	/* Data we generate.  */
 	Secp256k1::PrivKey tweak;

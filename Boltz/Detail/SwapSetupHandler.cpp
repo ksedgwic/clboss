@@ -68,6 +68,18 @@ std::string SwapSetupHandler::prefixlog(std::string msg) {
 	return prefix + msg;
 }
 
+bool SwapSetupHandler::above_max_fee(Ln::Amount onchain) const {
+	if (max_fee_ppm < 0)
+		return false;
+	if (onchain >= offchainAmount)
+		return false;
+	auto fee = offchainAmount - onchain;
+	/* fee / amount > limit / 1000000, without dividing.  */
+	return double(fee.to_msat()) * 1000000.0
+	     > double(offchainAmount.to_msat()) * double(max_fee_ppm)
+	     ;
+}
+
 Ev::Io<SwapInfo> SwapSetupHandler::run() {
 	auto self = shared_from_this();
 	return self->core_run().then([self]() {
@@ -118,6 +130,24 @@ Ev::Io<void> SwapSetupHandler::core_run() {
 			( terms
 			, offchainAmount
 			);
+		/* The limit was applied to an earlier answer to the
+		 * same question; the provider is free to answer
+		 * differently now, and these are the terms the swap
+		 * is held to.  */
+		if (above_max_fee(quotedOnchainAmount)) {
+			auto os = std::ostringstream();
+			os << "Terms now give "
+			   << quotedOnchainAmount.to_sat()
+			   << " onchain for offchain amount "
+			   << offchainAmount.to_sat()
+			   << ", which costs more than the limit of "
+			   << max_fee_ppm << " ppm"
+			    ;
+			return loge(os.str()).then([]() {
+				throw Fail();
+				return Ev::lift();
+			});
+		}
 		return Ev::lift();
 	}).then([this]() {
 		/* Set up.  */
@@ -356,6 +386,22 @@ Ev::Io<void> SwapSetupHandler::core_run() {
 			   << " by more than " << tolerance.to_sat()
 			   << " for offchain amount "
 			   << offchainAmount.to_sat()
+			    ;
+			return loge(os.str()).then([]() {
+				throw Fail();
+				return Ev::lift();
+			});
+		}
+
+		/* The tolerance above is for the provider's sake; the
+		 * limit is the operator's, and has none.  */
+		if (above_max_fee(Ln::Amount::sat(tmp_onchainAmount))) {
+			auto os = std::ostringstream();
+			os << "Onchain amount " << tmp_onchainAmount
+			   << " for offchain amount "
+			   << offchainAmount.to_sat()
+			   << " costs more than the limit of "
+			   << max_fee_ppm << " ppm"
 			    ;
 			return loge(os.str()).then([]() {
 				throw Fail();

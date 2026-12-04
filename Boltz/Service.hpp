@@ -67,12 +67,20 @@ public:
 	 * cancelled.
 	 * The invoice has an expiry, after which it
 	 * must no longer be paid.
+	 *
+	 * `max_fee_ppm` is the most the swap may cost, in
+	 * parts per million of the amount: what the service
+	 * keeps and the mining fees it charges, as in
+	 * `get_quotation`.  Setting up fails if the terms the
+	 * swap is created on, or the swap created, cost more.
+	 * Negative is no limit.
 	 */
 	virtual
 	Ev::Io<SwapInfo>
 	swap( Ln::Amount
 	    , std::string onchain_address
 	    , std::uint32_t current_blockheight
+	    , std::int64_t max_fee_ppm
 	    ) =0;
 
 	/** Boltz::Service::list_swaps
