@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - SATS Routing (`satsrouting.exchange`) is a built-in swap service on
   mainnet, next to `boltz.exchange`, by its clearnet and its Tor
   endpoint.
+- Middle Way (`middle-way.space`) is a built-in swap service on
+  mainnet, by its clearnet and its Tor endpoint.
 - `clboss-set-price-level nodeid level` sets the center of a peer's
   price level, the factor on its channel fee that CLBOSS finds by
   trial.  A round of trials that earned nothing leaves the center

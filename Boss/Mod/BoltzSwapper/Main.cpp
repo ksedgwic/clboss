@@ -28,6 +28,10 @@ namespace {
           { "satsrouting.exchange",
               "https://satsrouting.exchange",
               "http://w2mqd2fcbgiop7oyxoes2ozmdnvgon22oipj7vzh2rquepf7cxauauad.onion"
+            },
+          { "middle-way.space",
+              "https://api.middle-way.space",
+              "http://middlwayksj5gak7pgaag32kcslzkjrpois57qtquiydpaqpy5fhzhqd.onion"
             }
       }
     },
