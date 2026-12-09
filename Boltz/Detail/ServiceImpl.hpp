@@ -54,6 +54,7 @@ public:
 	swap( Ln::Amount
 	    , std::string onchain_address
 	    , std::uint32_t current_blockheight
+	    , std::int64_t max_fee_ppm
 	    ) override;
 	Ev::Io<std::vector<SwapStatus>> list_swaps() override;
 

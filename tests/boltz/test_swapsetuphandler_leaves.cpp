@@ -51,6 +51,9 @@
  *   two keys yield, before the invoice would be paid;
  * - rejects an onchainAmount below what the provider's own terms
  *   promised, past a small tolerance;
+ * - under a fee limit, rejects terms that cost more than the limit
+ *   before a swap is created, and a created swap that costs more
+ *   although its terms did not;
  * - rejects a destination address it cannot write a script for,
  *   before anything is asked of the provider.
  */
@@ -116,6 +119,7 @@ enum Variant
 , WrongLeafVersion
 , WrongLockupAddress
 , Overcharge
+, WithinTolerance
 };
 
 std::string hex(std::vector<std::uint8_t> const& v) {
@@ -185,6 +189,7 @@ private:
 
 public:
 	std::string path_seen;
+	int creations = 0;
 
 	MockProvider( Variant variant_
 		    , Secp256k1::PubKey const& refund_key_
@@ -203,6 +208,8 @@ public:
 	   , std::unique_ptr<Json::Out> params
 	   ) override {
 		path_seen = path;
+		if (params)
+			++creations;
 		if (!params) {
 			/* The terms: 0.5% plus a 1000 sat lockup fee.  */
 			auto terms = std::string("{\"BTC\":{\"BTC\":{")
@@ -317,6 +324,10 @@ public:
 					   /* 3,000 sat below the quoted
 					    * 98,503, twice the tolerance.  */
 					   ? invoice_amount - 4500
+					   /* 1,003 sat below the quoted,
+					    * inside the tolerance.  */
+					   : variant == WithinTolerance
+					   ? invoice_amount - 2500
 					   : invoice_amount - 1000
 					   )
 			 + "}"
@@ -365,6 +376,8 @@ struct Outcome {
 	int rows;
 	/* The last path the provider was asked; "" for none.  */
 	std::string path_seen;
+	/* How many swaps the provider was asked to create.  */
+	int creations;
 };
 
 Ev::Io<Outcome> run_variant( Variant variant
@@ -375,6 +388,7 @@ Ev::Io<Outcome> run_variant( Variant variant
 			   , Secp256k1::PubKey const& other_key
 			   , std::string const& address
 			     = "bc1qg430dgu75qvphu8nn3kvcp3yg2km2tavpc8lqs"
+			   , std::int64_t max_fee_ppm = -1
 			   ) {
 	auto db = std::make_shared<Sqlite3::Db>(":memory:");
 	auto provider = std::make_shared<MockProvider>(
@@ -386,16 +400,18 @@ Ev::Io<Outcome> run_variant( Variant variant
 		tx.query_execute(schema);
 		tx.commit();
 		return Ev::lift();
-	}).then([&, db, provider, address]() {
+	}).then([&, db, provider, address, max_fee_ppm]() {
 		auto handler = Boltz::Detail::SwapSetupHandler::create(
 			signer, *db, env, "testapi", *provider, random
 		      , address
 		      , Ln::Amount::sat(100000)
 		      , std::uint32_t(100)
+		      , max_fee_ppm
 		);
 		return handler->run();
 	}).then([db, provider, outcome](Boltz::SwapInfo info) {
 		outcome->path_seen = provider->path_seen;
+		outcome->creations = provider->creations;
 		outcome->invoice = info.invoice;
 		return db->transact();
 	}).then([outcome](Sqlite3::Tx tx) {
@@ -494,6 +510,48 @@ int main() {
 		assert(o.invoice == "");
 		assert(o.rows == 0);
 		assert(o.path_seen == "");
+		/* The terms cost 1,497 sat of 100,000, 14,970 ppm,
+		 * and the honest swap 1,000 sat.  Under a limit above
+		 * both, the swap is created.  */
+		return run_variant( Honest, random, signer, env
+				  , refund_key, other_key
+				  , "bc1qg430dgu75qvphu8nn3kvcp3yg2km2tavpc8lqs"
+				  , 15000
+				  );
+	}).then([&](Outcome o) {
+		assert(o.invoice == "lnbc1testinvoice");
+		assert(o.rows == 1);
+		assert(o.creations == 1);
+		/* Under a limit below the terms, it fails, and the
+		 * provider is not asked to create anything.  */
+		return run_variant( Honest, random, signer, env
+				  , refund_key, other_key
+				  , "bc1qg430dgu75qvphu8nn3kvcp3yg2km2tavpc8lqs"
+				  , 14000
+				  );
+	}).then([&](Outcome o) {
+		assert(o.invoice == "");
+		assert(o.rows == 0);
+		assert(o.creations == 0);
+		/* A swap that costs 2,500 sat is inside the tolerance
+		 * of its terms, and taken without a limit.  */
+		return run_variant( WithinTolerance, random, signer, env
+				  , refund_key, other_key
+				  );
+	}).then([&](Outcome o) {
+		assert(o.invoice == "lnbc1testinvoice");
+		assert(o.rows == 1);
+		/* Under a limit its terms meet and it does not, it is
+		 * rejected: the tolerance does not stretch the limit.  */
+		return run_variant( WithinTolerance, random, signer, env
+				  , refund_key, other_key
+				  , "bc1qg430dgu75qvphu8nn3kvcp3yg2km2tavpc8lqs"
+				  , 15000
+				  );
+	}).then([&](Outcome o) {
+		assert(o.invoice == "");
+		assert(o.rows == 0);
+		assert(o.creations == 1);
 		return Ev::lift(0);
 	});
 
