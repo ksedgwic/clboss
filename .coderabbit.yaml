@@ -28,6 +28,11 @@ reviews:
     # One review per PR, on open.  A rebase or a fix pushed later does not
     # start another; ask with "@coderabbitai review" when one is wanted.
     auto_incremental_review: false
+    # Review PRs whose base is an integration branch as well as those
+    # onto master.  Each entry is a regular expression for a base branch
+    # other than the default branch.
+    base_branches:
+      - "integration-.*"
 
   # CLBOSS does not document every function; the coverage warning on each
   # walkthrough was never acted on.
