@@ -110,10 +110,11 @@ private:
 		bus.subscribe<Msg::Manifestation
 			     >([this](Msg::Manifestation const& _) {
 			return bus.raise(Msg::ManifestOption{
-				"clboss-swap-max-fee-ppm", Msg::OptionType_Int,
+				"clboss-swap-max-provider-fee-ppm",
+				Msg::OptionType_Int,
 				Json::Out::direct(std::int64_t(-1)),
-				"The most a swap may cost, in parts per "
-				"million of the amount sent, the service's "
+				"The most a swap service may take for a swap, "
+				"in parts per million of the amount sent, its "
 				"percentage and its mining fees together; a "
 				"quotation above it is not taken.  Negative "
 				"(the default) is no limit.  Dynamic: "
@@ -124,7 +125,7 @@ private:
 		});
 		bus.subscribe<Msg::Option
 			     >([this](Msg::Option const& o) {
-			if (o.name != "clboss-swap-max-fee-ppm")
+			if (o.name != "clboss-swap-max-provider-fee-ppm")
 				return Ev::lift();
 			/* A number at startup, a string via setconfig.  */
 			auto v = std::int64_t(0);
@@ -150,14 +151,14 @@ private:
 						"unsupported value type"
 					);
 			} catch (std::exception const&) {
-				o.reject( "clboss-swap-max-fee-ppm: "
+				o.reject( "clboss-swap-max-provider-fee-ppm: "
 					  "not a valid number"
 					);
 				return Boss::log( bus, Warn
 						, "SwapManager: "
-						  "clboss-swap-max-fee-ppm: not a "
-						  "valid number; keeping the "
-						  "current setting."
+						  "clboss-swap-max-provider-fee-ppm: "
+						  "not a valid number; keeping "
+						  "the current setting."
 						);
 			}
 			max_fee_ppm = v;
@@ -634,7 +635,7 @@ private:
 	, Selection_BestRate
 	};
 	Selection selection = Selection_Weighted;
-	/* `clboss-swap-max-fee-ppm`; negative is no limit.  */
+	/* `clboss-swap-max-provider-fee-ppm`; negative is no limit.  */
 	std::int64_t max_fee_ppm = -1;
 
 	std::vector<Quotation> quotations;
@@ -737,7 +738,7 @@ private:
 			return Boss::log( bus, Info
 					, "SwapManager: %s asks %s to swap "
 					  "%s, above the %" PRIi64 " ppm of "
-					  "clboss-swap-max-fee-ppm; "
+					  "clboss-swap-max-provider-fee-ppm; "
 					  "not taken."
 					, provider_name.c_str()
 					, std::string(fee).c_str()

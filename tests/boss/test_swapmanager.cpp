@@ -849,9 +849,9 @@ Ev::Io<void> test_selection() {
 	});
 }
 
-/* `clboss-swap-max-fee-ppm`.  A quotation is taken when its fee is
- * at most that many parts per million of the amount; when none is,
- * the swap fails rather than go to whoever asks least.  The swaps
+/* `clboss-swap-max-provider-fee-ppm`.  A quotation is taken when its
+ * fee is at most that many parts per million of the amount; when none
+ * is, the swap fails rather than go to whoever asks least.  The swaps
  * here are of exactly 1000000 sat, so the limit in ppm is the fee in
  * sat.  */
 Ev::Io<void> test_max_fee() {
@@ -863,7 +863,7 @@ Ev::Io<void> test_max_fee() {
 	return Ev::lift().then([]() {
 		/* As at startup: a JSON number.  */
 		return bus.raise(Boss::Msg::Option{
-			"clboss-swap-max-fee-ppm",
+			"clboss-swap-max-provider-fee-ppm",
 			Jsmn::Object::parse_json("{\"v\": 1000}")["v"],
 			nullptr
 		});
@@ -910,7 +910,7 @@ Ev::Io<void> test_max_fee() {
 		/* Not a number: refused, and the limit stays.  */
 		auto reason = std::make_shared<std::string>();
 		return bus.raise(Boss::Msg::Option{
-			"clboss-swap-max-fee-ppm",
+			"clboss-swap-max-provider-fee-ppm",
 			Jsmn::Object::parse_json("\"1%\""),
 			reason
 		}).then([reason]() {
@@ -921,7 +921,7 @@ Ev::Io<void> test_max_fee() {
 		/* As from setconfig: a string.  Negative lifts it.  */
 		auto reason = std::make_shared<std::string>();
 		return bus.raise(Boss::Msg::Option{
-			"clboss-swap-max-fee-ppm",
+			"clboss-swap-max-provider-fee-ppm",
 			Jsmn::Object::parse_json("\"-1\""),
 			reason
 		}).then([reason]() {
