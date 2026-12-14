@@ -176,7 +176,8 @@ private:
 	}
 
 public:
-	Impl() {
+	explicit Impl(std::size_t num_threads) {
+		assert(num_threads > 0);
 		num_tasks = 0;
 		shutdown = false;
 
@@ -202,7 +203,7 @@ public:
 		 * thread has its signal mask restored.
 		 */
 		SigBlocker blocker;
-		for (auto i = 0; i < 16; ++i)
+		for (auto i = std::size_t(0); i < num_threads; ++i)
 			threads.emplace_back([this]() { background(); });
 	}
 
@@ -244,7 +245,9 @@ public:
 };
 
 ThreadPool::ThreadPool()
-	: pimpl(Util::make_unique<Impl>()) { }
+	: ThreadPool(16) { }
+ThreadPool::ThreadPool(std::size_t num_threads)
+	: pimpl(Util::make_unique<Impl>(num_threads)) { }
 ThreadPool::~ThreadPool() { }
 
 void

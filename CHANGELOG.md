@@ -106,6 +106,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   claim horizon, and does not retry a failed payment after the
   reveal.  The record holds across a restart, and the failure is
   logged as a warning once, then at debug level (#381).
+- While the node could not reach the Internet, for example while Tor
+  could not build circuits, every RPC command of the node could hang
+  for about two minutes, and again every few minutes after that.
+  CLBOSS takes the `rpc_command` hook, so `lightningd` holds each
+  command until CLBOSS answers, and CLBOSS read its input in the
+  thread pool that its modules use for blocking work.  The
+  connectivity check connects to its 24 servers at once, and each
+  connect blocks until it times out, by default 120 seconds through
+  Tor; the connects took every thread, and the input waited behind
+  them.  CLBOSS now reads its input in a thread of its own.
 
 ## [0.17.3] - 2026-11-17: "Swapping in the Dark"
 
