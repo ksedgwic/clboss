@@ -42,6 +42,15 @@
 #include<sstream>
 #include<stdexcept>
 
+namespace {
+
+/* The default of `clboss-swap-max-provider-fee-ppm`, 2%.  Swap
+ * services take 0.5% to 1% and their mining fees, so a swap of
+ * ordinary size stays below this unless onchain fees are high.  */
+auto const default_max_fee_ppm = std::int64_t(20000);
+
+}
+
 namespace Boss { namespace Mod {
 
 class SwapManager::Impl {
@@ -112,14 +121,14 @@ private:
 			return bus.raise(Msg::ManifestOption{
 				"clboss-swap-max-provider-fee-ppm",
 				Msg::OptionType_Int,
-				Json::Out::direct(std::int64_t(-1)),
+				Json::Out::direct(default_max_fee_ppm),
 				"The most a swap service may take for a swap, "
 				"in parts per million of the amount sent, its "
 				"percentage and its mining fees together; a "
-				"quotation above it is not taken.  Negative "
-				"(the default) is no limit.  Dynamic: "
-				"settable at runtime via `lightning-cli "
-				"setconfig`.",
+				"quotation above it is not taken.  The "
+				"default is 20000, 2%.  Negative is no "
+				"limit.  Dynamic: settable at runtime via "
+				"`lightning-cli setconfig`.",
 				/* dynamic = */ true
 			});
 		});
@@ -636,7 +645,7 @@ private:
 	};
 	Selection selection = Selection_Weighted;
 	/* `clboss-swap-max-provider-fee-ppm`; negative is no limit.  */
-	std::int64_t max_fee_ppm = -1;
+	std::int64_t max_fee_ppm = default_max_fee_ppm;
 
 	std::vector<Quotation> quotations;
 	Ln::Amount amount;

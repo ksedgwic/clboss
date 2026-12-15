@@ -903,11 +903,19 @@ The limit does not count what CLBOSS itself pays to finish the swap:
 the mining fee of the transaction that claims the funds, and the
 Lightning routing fee of the payment.
 
-Negative, the default, sets no limit.
+The default is 20000, 2%.
+Swap services take about 0.5% to 1% and their mining fees, so the
+default stops an unusually high price.
+It also stops a small swap while onchain fees are high, because the
+mining fees do not shrink with the amount: at a service that takes 1%,
+a swap of 100,000 sat is refused when the mining fees are above about
+1,000 sat.
+
+A negative value sets no limit.
 
 This option can be set at runtime:
 
-    lightning-cli setconfig clboss-swap-max-provider-fee-ppm 10000
+    lightning-cli setconfig clboss-swap-max-provider-fee-ppm 30000
 
 ### `--clboss-min-nodes-to-process=<number>`
 

@@ -6,6 +6,8 @@
 #include"Boss/Msg/DbResource.hpp"
 #include"Boss/Msg/JsonCout.hpp"
 #include"Boss/Msg/ListfundsResult.hpp"
+#include"Boss/Msg/ManifestOption.hpp"
+#include"Boss/Msg/Manifestation.hpp"
 #include"Boss/Msg/PayInvoice.hpp"
 #include"Boss/Msg/Option.hpp"
 #include"Boss/Msg/ProvideSwapQuotation.hpp"
@@ -849,6 +851,50 @@ Ev::Io<void> test_selection() {
 	});
 }
 
+/* `clboss-swap-max-provider-fee-ppm` left alone limits a swap to
+ * 20000 ppm.  lightningd hands back the default it was given in the
+ * manifest, so that one and the one SwapManager starts with must be
+ * the same.  Runs before any test that sets the option.  */
+Ev::Io<void> test_default_max_fee() {
+	auto const amount = Ln::Amount::btc(0.01);
+	Uuid within = Uuid::random();
+	auto manifested = std::make_shared<std::string>();
+
+	return Ev::lift().then([manifested]() {
+		bus.subscribe<Boss::Msg::ManifestOption
+			     >([manifested](Boss::Msg::ManifestOption const& o) {
+			if (o.name == "clboss-swap-max-provider-fee-ppm")
+				*manifested = o.default_value.output();
+			return Ev::lift();
+		});
+		return bus.raise(Boss::Msg::Manifestation{});
+	}).then([amount, within, manifested]() {
+		assert(*manifested == "20000");
+
+		swapsetups.accepted.clear();
+		addresses.add("address-default");
+		quotations.add({ Ln::Amount::sat(20001)
+			       , Ln::Amount::sat(20000)
+			       });
+		/* Only the one at the limit may be tried.  */
+		swapsetups.add({ "address-default", true, "invoice-default"
+			       , Sha256::Hash("0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d")
+			       , 30000
+			       });
+		return requester.start_swap(within, amount, amount);
+	}).then([]() {
+		return wait();
+	}).then([within]() {
+		assert(quotations.empty());
+		assert(swapsetups.okay());
+		assert(swapsetups.accepted.size() == 1);
+		assert(swapsetups.accepted[0] == providers[1].get());
+		assert(swapsetups.accepted_max_fee_ppm.back() == 20000);
+		requester.expect_pending(within);
+		return Ev::lift();
+	});
+}
+
 /* `clboss-swap-max-provider-fee-ppm`.  A quotation is taken when its
  * fee is at most that many parts per million of the amount; when none
  * is, the swap fails rather than go to whoever asks least.  The swaps
@@ -1127,6 +1173,8 @@ int main() {
 		return test_timeout_after_reveal();
 	}).then([&]() {
 		return test_selection();
+	}).then([&]() {
+		return test_default_max_fee();
 	}).then([&]() {
 		return test_max_fee();
 	}).then([&]() {

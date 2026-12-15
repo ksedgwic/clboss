@@ -23,8 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `clboss-swap-max-provider-fee-ppm` limits what a swap service may
   take for a swap, in parts per million of the amount sent; a
   quotation above it is not taken, and neither is a swap whose terms
-  or amount at creation exceed it.  Nothing limited it before, and by
-  default nothing does now.
+  or amount at creation exceed it.  The default is 20000, 2%; nothing
+  limited it before.  A small swap can cost more than that while
+  onchain fees are high, and is then not made.  A negative value sets
+  no limit.  It can be changed with `setconfig`.  (#409)
 - `clboss-swap-selection` chooses among the services that quote for a
   swap: `best-rate` takes the lowest fee, `random` any with equal
   chance, and `weighted`, the default and the behavior until now,
