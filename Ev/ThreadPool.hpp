@@ -1,6 +1,7 @@
 #ifndef EV_THREADPOOL_HPP
 #define EV_THREADPOOL_HPP
 
+#include<cstddef>
 #include<functional>
 #include<memory>
 #include"Ev/Io.hpp"
@@ -34,7 +35,9 @@ private:
 	void add(std::function<std::function<void()>()>);
 
 public:
+	/* Default: 16 background threads.  */
 	ThreadPool();
+	explicit ThreadPool(std::size_t num_threads);
 	~ThreadPool();
 	ThreadPool(ThreadPool const&) =delete;
 	ThreadPool(ThreadPool&&) =delete;

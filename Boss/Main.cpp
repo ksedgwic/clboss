@@ -36,6 +36,7 @@ private:
 
 	std::unique_ptr<S::Bus> bus;
 	std::unique_ptr<Ev::ThreadPool> threadpool;
+	std::unique_ptr<Ev::ThreadPool> input_threadpool;
 	std::unique_ptr<Boss::JsonInput> jsoninput;
 	std::shared_ptr<void> modules;
 
@@ -113,8 +114,15 @@ public:
 		/* Build our components.  */
 		bus = Util::make_unique<S::Bus>();
 		threadpool = Util::make_unique<Ev::ThreadPool>();
+		/* Read stdin in a thread of its own.  Modules
+		 * run blocking work in the shared pool, such as
+		 * network connects that can take minutes to time
+		 * out.  If stdin waited behind them, we could not
+		 * answer the rpc_command hook, and lightningd
+		 * would hold every RPC command until then.  */
+		input_threadpool = Util::make_unique<Ev::ThreadPool>(1);
 		jsoninput = Util::make_unique<Boss::JsonInput>(
-			*threadpool, cin, *bus
+			*input_threadpool, cin, *bus
 		);
 		modules = Boss::Mod::all( cout
 					, *bus
