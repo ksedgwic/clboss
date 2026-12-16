@@ -51,6 +51,8 @@ Mocks
 
 /* Warn lines about a payment that failed after the reveal.  */
 std::size_t warns_failed_after_reveal = 0;
+/* Warn lines about a quotation above the fee limit.  */
+std::size_t warns_quotation_not_taken = 0;
 
 class MockLog {
 public:
@@ -63,6 +65,10 @@ public:
 			 && out.find("failed after the preimage was revealed")
 			    != std::string::npos)
 				++warns_failed_after_reveal;
+			if (out.find("\"level\": \"warn\"") != std::string::npos
+			 && out.find("clboss-swap-max-provider-fee-ppm; not taken")
+			    != std::string::npos)
+				++warns_quotation_not_taken;
 			return Ev::lift();
 		});
 	}
@@ -915,6 +921,7 @@ Ev::Io<void> test_max_fee() {
 		});
 	}).then([amount, within]() {
 		swapsetups.accepted.clear();
+		warns_quotation_not_taken = 0;
 		addresses.add("address-within");
 		quotations.add({ Ln::Amount::sat(2000)
 			       , Ln::Amount::sat(1000)
@@ -936,6 +943,8 @@ Ev::Io<void> test_max_fee() {
 		/* The provider is told the limit, to hold the swap
 		 * it creates to it.  */
 		assert(swapsetups.accepted_max_fee_ppm.back() == 1000);
+		/* Each of the two above the limit is logged.  */
+		assert(warns_quotation_not_taken == 2);
 		requester.expect_pending(within);
 
 		/* Every quotation above the limit: the swap cannot
