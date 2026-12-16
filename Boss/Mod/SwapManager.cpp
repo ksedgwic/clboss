@@ -744,7 +744,7 @@ private:
 		  && double(fee.to_msat()) * 1000000.0
 		   > double(amount.to_msat()) * double(max_fee_ppm)
 		   ) {
-			return Boss::log( bus, Info
+			return Boss::log( bus, Warn
 					, "SwapManager: %s asks %s to swap "
 					  "%s, above the %" PRIi64 " ppm of "
 					  "clboss-swap-max-provider-fee-ppm; "
