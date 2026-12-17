@@ -5,8 +5,9 @@ Sits between a Boltz client (dev-boltz, or CLBOSS pointed at it) and
 the provider, passing every request and reply through unchanged until
 a fault is armed.  One fault fires on the next request it applies to,
 the proxy prints what it changed, and it goes back to passing
-things through.  The faults are the provider behaviors the client is
-supposed to refuse or survive; the printed lines are the evidence.
+things through; only late-create covers several requests.  The faults
+are the provider behaviors the client is supposed to refuse or
+survive; the printed lines are the evidence.
 
 Usage:
 
@@ -14,6 +15,7 @@ Usage:
                           [--upstream http://127.0.0.1:8080]
                           [--control /tmp/boltz-fault]
                           [--stall-seconds 3600]
+                          [--hold-seconds 590]
 
     BOLTZ_API_BASE=http://127.0.0.1:8081 dev-boltz swap ...
 
@@ -55,6 +57,26 @@ Faults on anything:
     quote-stall     the next terms request (GET /v2/swap/reverse) gets
                     no reply, as claim-stall
 
+A fault on a whole round of requests:
+
+    late-create     every terms reply is held until --hold-seconds
+                    after its request; the first creation request is
+                    not forwarded and gets no reply, as claim-stall;
+                    the next one is forwarded and its reply held the
+                    same way, after which the file is emptied
+
+late-create is for CLBOSS's swap manager, which starts a round over
+when it has no swap after 30 minutes.  CLBOSS gives up on a request
+after 600 seconds, so one slow request cannot take that long, but a
+round over two services can.  List the proxy as both:
+
+    clboss-swap-providers=http://127.0.0.1:8081,http://localhost:8081
+
+Quotation 590 s, terms 590 s and creation 600 s at the first service,
+terms 590 s and creation 590 s at the second: the created swap
+arrives after 49 minutes, in the round that has replaced its own.
+CLBOSS must drop it and not pay its invoice.
+
 Standard library only.  The proxy listens on localhost and speaks
 plain HTTP; the upstream may be http or https.
 """
@@ -68,6 +90,7 @@ import os
 import select
 import socket
 import sys
+import threading
 import time
 import urllib.parse
 
@@ -191,6 +214,10 @@ def is_terms(method, path):
     return method == "GET" and path == "/v2/swap/reverse"
 
 
+def is_round(method, path):
+    return is_terms(method, path) or is_create(method, path)
+
+
 def is_any(method, path):
     return True
 
@@ -207,6 +234,7 @@ FAULTS = {
     "claim-stall":    (is_claim, "stall", None),
     "html":           (is_any, "html", None),
     "quote-stall":    (is_terms, "stall", None),
+    "late-create":    (is_round, "late", None),
 }
 
 HTML_PAGE = (b"<!DOCTYPE html><html><head><title>Service</title></head>"
@@ -216,6 +244,22 @@ HTML_PAGE = (b"<!DOCTYPE html><html><head><title>Service</title></head>"
 class Control:
     def __init__(self, path):
         self.path = path
+        self.lock = threading.Lock()
+        self.create_stalled = None      # the arming it was done for
+
+    def first_create(self):
+        """Whether this is the first creation request since the fault
+        was armed.  The file's modification time tells one arming
+        from the next."""
+        with self.lock:
+            try:
+                arming = os.stat(self.path).st_mtime_ns
+            except OSError:
+                return False
+            if self.create_stalled == arming:
+                return False
+            self.create_stalled = arming
+            return True
 
     def read(self):
         """The armed fault as (name, argument), or None."""
@@ -241,6 +285,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     upstream = None        # urllib.parse.SplitResult
     control = None         # Control
     stall_seconds = 3600
+    hold_seconds = 590
 
     def log_message(self, fmt, *args):
         pass
@@ -252,6 +297,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         self.relay()
 
     def relay(self):
+        arrived = time.monotonic()
         method = self.command
         path = self.path
         length = int(self.headers.get("Content-Length") or 0)
@@ -270,6 +316,13 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         if fault and fault[2] == "stall":
             self.control.clear()
             log("%s %s: fault %s fired, holding the reply, not forwarded"
+                % (method, path, fault[0]))
+            self.stall()
+            return
+
+        if (fault and fault[2] == "late" and is_create(method, path)
+                and self.control.first_create()):
+            log("%s %s: fault %s, first creation, holding the reply, not forwarded"
                 % (method, path, fault[0]))
             self.stall()
             return
@@ -321,6 +374,19 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         else:
             log("%s %s -> %d (%d bytes)" % (method, path, status, len(body)))
 
+        if fault and fault[2] == "late":
+            remaining = self.hold_seconds - (time.monotonic() - arrived)
+            log("%s %s: fault %s, holding the reply for another %.0f s"
+                % (method, path, fault[0], max(remaining, 0)))
+            if is_create(method, path):
+                log("  held: " + body.decode(errors="replace"))
+            if self.client_hung_up(remaining):
+                return
+            log("%s %s: fault %s, reply released after %.0f s"
+                % (method, path, fault[0], time.monotonic() - arrived))
+            if is_create(method, path):
+                self.control.clear()
+
         self.reply(status, reason, content_type, body)
 
     def forward(self, method, path, request_body):
@@ -356,20 +422,31 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     def stall(self):
         """Hold the connection open without answering until the client
         hangs up or the stall limit passes."""
-        start = time.time()
+        if not self.client_hung_up(self.stall_seconds):
+            log("  stall limit of %d s reached, closing without a reply"
+                % self.stall_seconds)
+
+    def client_hung_up(self, seconds):
+        """Wait, and say whether the client hung up before the time
+        was over."""
+        start = time.monotonic()
         sock = self.connection
-        while time.time() - start < self.stall_seconds:
-            readable, _, _ = select.select([sock], [], [], 1.0)
-            if readable:
-                try:
-                    if sock.recv(1, socket.MSG_PEEK) == b"":
-                        log("  client hung up after %d s" % (time.time() - start))
-                        return
-                except OSError:
-                    log("  client hung up after %d s" % (time.time() - start))
-                    return
-        log("  stall limit of %d s reached, closing without a reply"
-            % self.stall_seconds)
+        while True:
+            left = seconds - (time.monotonic() - start)
+            if left <= 0:
+                return False
+            readable, _, _ = select.select([sock], [], [], min(left, 1.0))
+            if not readable:
+                continue
+            try:
+                gone = sock.recv(1, socket.MSG_PEEK) == b""
+            except OSError:
+                gone = True
+            if gone:
+                log("  client hung up after %d s" % (time.monotonic() - start))
+                return True
+            # Bytes that are not a hangup stay readable.
+            time.sleep(min(left, 1.0))
 
 
 def main():
@@ -382,6 +459,9 @@ def main():
                     help="file holding the armed fault (default /tmp/boltz-fault)")
     ap.add_argument("--stall-seconds", type=int, default=3600,
                     help="how long a stalled reply is held (default 3600)")
+    ap.add_argument("--hold-seconds", type=int, default=590,
+                    help="how long late-create holds a reply; below the 600 s"
+                         " after which CLBOSS gives up (default 590)")
     args = ap.parse_args()
 
     host, _, port = args.listen.rpartition(":")
@@ -392,6 +472,7 @@ def main():
     Proxy.upstream = upstream
     Proxy.control = Control(args.control)
     Proxy.stall_seconds = args.stall_seconds
+    Proxy.hold_seconds = args.hold_seconds
 
     server = http.server.ThreadingHTTPServer((host or "127.0.0.1", int(port)), Proxy)
     log("listening on %s:%d, upstream %s, control file %s, faults: %s"
