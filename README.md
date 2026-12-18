@@ -899,6 +899,9 @@ a service whose terms have risen above it since it quoted, or that
 creates a swap costing more, is not paid, and the next service is
 tried.
 
+Each refusal is logged as a warning, which the lightningd log shows as
+`UNUSUAL`, with the amounts and the limit.
+
 The limit does not count what CLBOSS itself pays to finish the swap:
 the mining fee of the transaction that claims the funds, and the
 Lightning routing fee of the payment.
