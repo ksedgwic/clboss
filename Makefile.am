@@ -710,6 +710,7 @@ TESTS = \
 	tests/ev/test_coroutine_attached_before_finalize \
 	tests/ev/test_coroutine_io_gone_before_finalize \
 	tests/ev/test_runcmd \
+	tests/ev/test_threadpool_dedicated \
 	tests/ev/test_semaphore \
 	tests/ev/test_throw_in_then \
 	tests/graph/test_dijkstra \
