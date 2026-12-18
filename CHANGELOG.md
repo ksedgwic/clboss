@@ -120,6 +120,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   connect blocks until it times out, by default 120 seconds through
   Tor; the connects took every thread, and the input waited behind
   them.  CLBOSS now reads its input in a thread of its own.
+- The active prober probed with an amount of 0 when the node's side
+  of the channel to the peer had nothing to send, as on a channel the
+  peer opened that has forwarded nothing yet.  `getroutes` refused
+  that amount for every trial destination, so the probe made those
+  calls and measured nothing.  Such a peer is now not probed, and a
+  line at info level says so.
 
 ## [0.17.3] - 2026-11-17: "Swapping in the Dark"
 

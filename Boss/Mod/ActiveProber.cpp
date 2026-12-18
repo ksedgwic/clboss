@@ -164,6 +164,19 @@ private:
 			if (amount > cap0 * 0.95)
 				amount = cap0 * 0.95;
 
+			/* Nothing to send on our side of the channel,
+			 * as on a channel the peer opened that has
+			 * forwarded nothing yet.  getroutes refuses an
+			 * amount of 0 for every destination, so the
+			 * probe would only make those calls.  */
+			if (amount == Ln::Amount::msat(0))
+				return Boss::log( bus, Info
+						, "ActiveProber: Nothing "
+						  "spendable on the channel "
+						  "with node %s, cannot probe."
+						, std::string(peer).c_str()
+						);
+
 			return get_destinations();
 		});
 	}
