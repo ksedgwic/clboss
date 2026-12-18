@@ -882,6 +882,9 @@ This option can be set at runtime:
 
     lightning-cli setconfig clboss-swap-selection best-rate
 
+A value other than these three is refused and the setting stays as
+it was.  The refusal is logged as a warning.
+
 ### `--clboss-swap-max-provider-fee-ppm=<ppm>`
 
 The most a swap service may take for a swap, in parts per million of
