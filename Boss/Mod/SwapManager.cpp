@@ -201,14 +201,18 @@ private:
 				);
 				if (o.reject_reason)
 					*o.reject_reason = msg;
-				return Boss::log( bus, Error
+				return Boss::log( bus, Warn
 						, "SwapManager: %s; got '%s', "
 						  "keeping the current setting."
 						, msg.c_str()
 						, svalue.c_str()
 						);
 			}
-			return Ev::lift();
+			return Boss::log( bus, Info
+					, "SwapManager: swap service "
+					  "selection: %s."
+					, svalue.c_str()
+					);
 		});
 		bus.subscribe<Msg::DbResource
 			     >([this](Msg::DbResource const& r) {
