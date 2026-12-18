@@ -31,7 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `clboss-swap-selection` chooses among the services that quote for a
   swap: `best-rate` takes the lowest fee, `random` any with equal
   chance, and `weighted`, the default and the behavior until now,
-  is random but favors lower fees.  It can be changed with `setconfig`.
+  is random but favors lower fees.  It can be changed with
+  `setconfig`; any other value is refused, with a warning in the log.
 - SATS Routing (`satsrouting.exchange`) is a built-in swap service on
   mainnet, next to `boltz.exchange`, by its clearnet and its Tor
   endpoint.

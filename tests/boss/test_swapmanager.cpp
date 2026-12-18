@@ -53,6 +53,11 @@ Mocks
 std::size_t warns_failed_after_reveal = 0;
 /* Warn lines about a quotation above the fee limit.  */
 std::size_t warns_quotation_not_taken = 0;
+/* Lines about `clboss-swap-selection`: a value refused, at warn and
+ * at error level, and a value taken.  */
+std::size_t warns_selection_refused = 0;
+std::size_t errors_selection_refused = 0;
+std::size_t infos_selection_taken = 0;
 
 class MockLog {
 public:
@@ -69,6 +74,19 @@ public:
 			 && out.find("clboss-swap-max-provider-fee-ppm; not taken")
 			    != std::string::npos)
 				++warns_quotation_not_taken;
+			if (out.find("clboss-swap-selection must be")
+			    != std::string::npos) {
+				if (out.find("\"level\": \"warn\"")
+				    != std::string::npos)
+					++warns_selection_refused;
+				if (out.find("\"level\": \"error\"")
+				    != std::string::npos)
+					++errors_selection_refused;
+			}
+			if (out.find("\"level\": \"info\"") != std::string::npos
+			 && out.find("swap service selection: ")
+			    != std::string::npos)
+				++infos_selection_taken;
 			return Ev::lift();
 		});
 	}
@@ -826,9 +844,14 @@ Ev::Io<void> test_selection() {
 	auto const cheapest_first = std::vector<std::size_t>{1, 2, 0};
 
 	return Ev::lift().then([]() {
+		warns_selection_refused = 0;
+		errors_selection_refused = 0;
+		infos_selection_taken = 0;
 		return set_selection("\"best-rate\"");
 	}).then([](std::string reason) {
 		assert(reason.empty());
+		/* A value taken is logged.  */
+		assert(infos_selection_taken == 1);
 		return tried_order("address-best", Sha256::Hash("5555555555555555555555555555555555555555555555555555555555555555"));
 	}).then([cheapest_first](std::vector<std::size_t> order) {
 		assert(order == cheapest_first);
@@ -836,6 +859,12 @@ Ev::Io<void> test_selection() {
 		return set_selection("\"cheapest\"");
 	}).then([](std::string reason) {
 		assert(!reason.empty());
+		/* A value refused is a warning, as for the other swap
+		 * options: an error would show as BROKEN in the
+		 * lightningd log.  */
+		assert(warns_selection_refused == 1);
+		assert(errors_selection_refused == 0);
+		assert(infos_selection_taken == 1);
 		return tried_order("address-kept", Sha256::Hash("6666666666666666666666666666666666666666666666666666666666666666"));
 	}).then([cheapest_first](std::vector<std::size_t> order) {
 		assert(order == cheapest_first);
