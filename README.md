@@ -894,6 +894,15 @@ A service that quotes above the limit is not used for that swap.
 If every service does, the swap is tried at a smaller amount, as
 when no service quotes at all, and given up when it cannot shrink.
 
+The limit holds for the swap that is created, not only for the quote:
+a service whose terms have risen above it since it quoted, or that
+creates a swap costing more, is not paid, and the next service is
+tried.
+
+The limit does not count what CLBOSS itself pays to finish the swap:
+the mining fee of the transaction that claims the funds, and the
+Lightning routing fee of the payment.
+
 Negative, the default, sets no limit.
 
 This option can be set at runtime:

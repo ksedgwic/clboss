@@ -21,7 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   use the built-in services.  It can be changed with `setconfig`.
   (#160)
 - `clboss-swap-max-fee-ppm` limits what a swap may cost, in parts per
-  million of the amount sent; a quotation above it is not taken.
+  million of the amount sent; a quotation above it is not taken,
+  and neither is a swap whose terms or amount at creation exceed it.
   Nothing limited it before, and by default nothing does now.
 - `clboss-swap-selection` chooses among the services that quote for a
   swap: `best-rate` takes the lowest fee, `random` any with equal

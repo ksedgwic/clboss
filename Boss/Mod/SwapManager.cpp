@@ -769,7 +769,8 @@ private:
 		return bus.raise(Msg::AcceptSwapQuotation{
 			amount, address,
 			this, quotation.provider,
-			invoice_round
+			invoice_round,
+			max_fee_ppm
 		});
 	}
 	/* On swap creation.  */

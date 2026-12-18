@@ -28,6 +28,11 @@ struct AcceptSwapQuotation {
 	/* The solicitor's round, to be replicated in the
 	 * `Boss::Msg::SwapCreation`.  */
 	std::uint64_t round;
+	/* The most the swap may cost, in parts per million of
+	 * `offchain_amount`; negative for no limit.  The provider
+	 * must not create a swap that costs more, whatever it
+	 * quoted before.  */
+	std::int64_t max_fee_ppm = -1;
 };
 
 }}
