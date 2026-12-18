@@ -127,6 +127,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   calls and measured nothing.  Such a peer is now not probed, and a
   line at info level says so.
 
+### Credits
+
+Thanks to the contributors to this release:
+- @chrisguida: the options that list the swap services and choose
+  among them (#380), SATS Routing and Middle Way as built-in swap
+  services (#385, #403), the fee limit applied to the swap that is
+  created (#402), and the fix for the crash after a cooperative
+  claim on a build with GCC 12.2 (#392).
+- @vaibhavdabas16: the per-channel figures in
+  `contrib/clboss-channel-sizing` (#394), the round identifier on
+  the swap manager's requests (#395), the fix for a closed channel
+  announced as a new one (#396), and the batches of the channel
+  candidate preinvestigation that now run on their own (#397).
+- @Mohil-Ahuja: the fix for a swap that could be paid twice after
+  its preimage was revealed (#381); also ran these changes on a
+  signet node and reported two faults fixed here: a refused
+  `clboss-swap-selection` value logged as an error, and the active
+  prober probing with an amount of 0 (#414, #415).
+- @sebsgent: reading the input in a thread of its own, which ends
+  the hangs of RPC commands while the node cannot reach the
+  Internet (#410).
+- @gavatron1010: asked for swap services other than Boltz (#160).
+- @tsjk: runs the signet swap backend that the swap changes were
+  tested against.
+
 ## [0.17.3] - 2026-11-17: "Swapping in the Dark"
 
 ### Upgrading from 0.17.2
