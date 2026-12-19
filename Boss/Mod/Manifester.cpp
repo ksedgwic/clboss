@@ -93,6 +93,9 @@ void Manifester::start() {
 						.field( "dynamic"
 						      , o.dynamic
 						      )
+						.field( "multi"
+						      , o.multi
+						      )
 					.end_object()
 				);
 			}
