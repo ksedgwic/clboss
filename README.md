@@ -188,7 +188,11 @@ seconds for it fails and is logged as an error.
 Rebalancing runs through the external `xrebalance` plugin
 (<https://github.com/ksedgwic/xrebalance>), a separate Core Lightning
 plugin written in Rust.  CLBOSS needs **v0.4.11 or later**.  v0.4.11
-has a security fix.  Without the plugin CLBOSS starts and runs
+has a security fix.  On Core Lightning v26.12, a node that refuses
+deprecated commands (developer mode, or `allow-deprecated-apis=false`)
+needs **v0.4.12 or later**: v26.12 deprecates
+`askrene-inform-channel`, and every request of v0.4.11 fails on such
+a node.  Without the plugin CLBOSS starts and runs
 everything else, but no rebalancing happens: the first cycle that
 finds the plugin missing logs a warning (`UNUSUAL` in the
 `lightningd` log), the warning repeats once an hour while the plugin

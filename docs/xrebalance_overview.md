@@ -215,8 +215,11 @@ enough at the default).
 - Core Lightning v25.09 or later is refused below; v26.04 or later
   is the tested floor.
 - The `xrebalance` plugin, v0.4.11 or later, loaded alongside
-  CLBOSS.  Without it CLBOSS runs everything else and logs a
-  warning once an hour; `clboss-status` shows the plugin state.
+  CLBOSS.  On Core Lightning v26.12, a node that refuses deprecated
+  commands (developer mode, or `allow-deprecated-apis=false`) needs
+  v0.4.12 or later.  Without the plugin CLBOSS runs everything else
+  and logs a warning once an hour; `clboss-status` shows the plugin
+  state.
 - Remove `clboss-max-rebalance-fee-ppm` from the configuration;
   `lightningd` refuses to start on an unknown option.
 - Nothing else needs setting.
