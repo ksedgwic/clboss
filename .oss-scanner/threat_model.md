@@ -144,8 +144,9 @@ tests drive a module through the message bus (`S::Bus`) with mock
 messages; follow an existing test of the same module.
 
 The code is C++20 with its own asynchronous I/O type (`Ev::Io`) on
-libev.  The build uses `-Wall -Werror`.  A build with clang is
-`./configure CC=clang CXX=clang++` in a clean copy of the tree.
+libev.  The build uses `-Wall -Werror`.  A build with clang, in a clean
+copy of the tree, is `autoreconf -fi` and then
+`./configure CC=clang CXX=clang++`.
 
 There is no `lightningd`, no bitcoin backend and no swap service in the
 image.  Reproduce a finding as a unit test that feeds the bytes or the
@@ -161,7 +162,11 @@ is called, but they are not part of the plugin.
 Name the attacker: the swap service, a party on the path to it, a
 Lightning peer, a node that sends gossip, or a party that answers DNS.
 A finding that needs the operator's RPC access, the operator's files or
-a non-default option the documentation warns about is Low.
+a setting the documentation advises against is Low, whatever its effect.
+
+`clboss-auto-close` is not such a setting.  It is off by default, and
+many operators switch it on.  Rate a finding that needs it on by the
+lists below.
 
 ### Critical
 
@@ -181,6 +186,8 @@ a non-default option the documentation warns about is Low.
   `clboss-min-channel`, `clboss-max-channel`, `clboss-auto-close`,
   `clboss-unmanage`, `clboss-swap-max-provider-fee-ppm`), at a cost to
   the node.
+- With `clboss-auto-close` on, a remote party makes CLBOSS close a
+  channel with a single cheap message.
 - A remote party makes CLBOSS lose the record of a swap in flight, so
   that a lockup is never claimed.
 - A remote party can crash the plugin at every start, or corrupt the
@@ -205,9 +212,9 @@ a non-default option the documentation warns about is Low.
 - Bugs in `contrib/` scripts.
 
 A bug with no path to lost or locked funds, to an action against a
-configured limit, or to a crash or hang caused by a remote party is not
-a vulnerability.  Do not report it here; it is welcome as an ordinary
-issue.
+configured limit, or to a crash, a hang or a stopped function caused by
+a remote party is not a vulnerability.  Do not report it here; it is
+welcome as an ordinary issue.
 
 ## Known gaps to leave alone
 
