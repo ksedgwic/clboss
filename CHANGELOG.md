@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Upgrade the `xrebalance` plugin to v0.4.11 or later.  v0.4.11 has
   a security fix, and the README now names it as the minimum version.
+- On Core Lightning v26.12, a node that refuses deprecated commands
+  (developer mode, or `allow-deprecated-apis=false`) needs
+  `xrebalance` v0.4.12 or later.  v26.12 deprecates
+  `askrene-inform-channel`, and every request of v0.4.11 fails on
+  such a node.
 
 ### Added
 
