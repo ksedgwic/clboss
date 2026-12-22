@@ -617,16 +617,24 @@ reported.
 ### One channel per peer
 
 CLBOSS keeps one channel per peer and never opens a second one
-itself.  A peer, or you, may open one beside it.  Several of CLBOSS's
-per-peer records then describe one channel while its actions apply to
-all of them: the fee for both channels follows the balance of the
-older one, auto-close waits, since CLN refuses to close by peer id
-while the peer has several channels, and the earnings and sizing
-statistics for that peer are off until it is back to one channel.
-Funds are not at risk, and a short overlap, while the second channel
-opens or the first one closes, does no damage.  When the overlap
-ends, the peer's complaint history is reset and its fee state is
-rebuilt on the next cycle.  Issue #352 tracks the per-channel fixes.
+itself.  A peer, or you, may open one beside it.  CLBOSS then handles
+the peer's channels together:
+
+- The fee is set per peer and applies to all of the peer's channels.
+  The balance it follows is summed over the peer's channels.
+- Earnings, the price level and `clboss-unmanage` are per peer.
+- When `clboss-auto-close` closes a peer, it closes each of the
+  peer's channels.
+- The peer counts as channeled from its first channel until its last
+  one closes.  Opening a second channel, or closing one of two, does
+  not reset the peer's complaint history, its channel age or its fee
+  state.
+
+Two of the scripts in `contrib` do not allow for a second channel.
+`clboss-forwarding-stats` and `clboss-routing-stats` print one row
+per channel and put the peer's earnings on each row, so the peer is
+counted twice in a sum.  `clboss-channel-sizing` splits the peer's
+figures over its channels and marks them with `~`.
 
 ### Running `lightningd` with `--offline`
 
