@@ -352,12 +352,13 @@ int main() {
 	auto const preimage_hash160 = Bitcoin::hash160(preimage_buf, 32);
 
 	/* The two tapscript leaves of a Boltz reverse swap.  */
+	std::uint8_t hash_buf[20];
 	std::uint8_t key_buf[32];
 	auto claimScript = std::vector<std::uint8_t>{
 		0x82, 0x01, 0x20, 0x88, 0xa9, 0x14
 	};
-	claimScript.resize(claimScript.size() + 20);
-	preimage_hash160.to_buffer(&claimScript[6]);
+	preimage_hash160.to_buffer(hash_buf);
+	claimScript.insert(claimScript.end(), hash_buf, hash_buf + 20);
 	claimScript.push_back(0x88);
 	claimScript.push_back(0x20);
 	Secp256k1::XonlyPubKey::from_ecdsa_pk(client_pub).to_buffer(key_buf);
